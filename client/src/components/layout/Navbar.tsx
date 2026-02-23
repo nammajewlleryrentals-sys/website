@@ -1,4 +1,5 @@
 import { Link } from "wouter";
+import CartDrawer from "./CartDrawer";
 
 export default function Navbar() {
   return (
@@ -11,10 +12,12 @@ export default function Navbar() {
           <a href="#categories" className="hover:text-primary transition-colors">Categories</a>
           <a href="#catalogue" className="hover:text-primary transition-colors">Catalogue</a>
           <a href="#process" className="hover:text-primary transition-colors">Process</a>
+          <Link href="/track-order" className="hover:text-primary transition-colors">Track Order</Link>
           <a href="#booking" className="hover:text-primary transition-colors">Book Now</a>
         </nav>
-        <div className="flex items-center gap-4">
-          <a href="#booking" className="bg-primary text-primary-foreground px-6 py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors">
+        <div className="flex items-center gap-3">
+          <CartDrawer />
+          <a href="#booking" className="bg-primary text-primary-foreground px-6 py-2.5 text-sm font-medium hover:bg-primary/90 transition-colors hidden sm:block">
             Book Appointment
           </a>
         </div>

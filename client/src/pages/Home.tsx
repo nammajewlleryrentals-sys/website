@@ -3,7 +3,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
-import { MessageCircle, Instagram, ShieldCheck, CreditCard, CheckCircle2 } from "lucide-react";
+import { useCart } from "@/hooks/use-cart";
+import { MessageCircle, Instagram, ShieldCheck, CreditCard, CheckCircle2, ShoppingCart } from "lucide-react";
 
 import heroImg from "@/assets/images/hero.png";
 import templeImg from "@/assets/images/temple.png";
@@ -11,40 +12,109 @@ import kundanImg from "@/assets/images/kundan.png";
 import antiqueImg from "@/assets/images/antique.png";
 
 const products = [
-  { id: "Temple_Bridal_Set_01", name: "Royal Annapakshi Temple Set", category: "Temple Jewellery", price: "₹4,500/day", image: templeImg },
-  { id: "Kundan_Choker_01", name: "Jodhpuri Kundan Choker", category: "Kundan Jewellery", price: "₹3,200/day", image: kundanImg },
-  { id: "Antique_Laxmi_01", name: "Antique Goddess Laxmi Haar", category: "Antique Bridal", price: "₹5,000/day", image: antiqueImg },
+  { id: "Temple_Bridal_Set_01", name: "Royal Annapakshi Temple Set", category: "Temple Jewellery", price: "₹100/day", image: templeImg },
+  { id: "Kundan_Choker_01", name: "Jodhpuri Kundan Choker", category: "Kundan Jewellery", price: "₹100/day", image: kundanImg },
+  { id: "Antique_Laxmi_01", name: "Antique Goddess Laxmi Haar", category: "Antique Bridal", price: "₹100/day", image: antiqueImg },
 ];
 
 export default function Home() {
   const { toast } = useToast();
-  const [selectedProduct, setSelectedProduct] = useState("");
+  const { items: cartItems, addToCart, isInCart, clearCart } = useCart();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const product = params.get("product");
-    if (product) {
-      setSelectedProduct(product);
-      setTimeout(() => {
-        const bookingSection = document.getElementById("booking");
-        if (bookingSection) bookingSection.scrollIntoView({ behavior: "smooth" });
-      }, 100);
-    }
-  }, []);
-
-  const handleBookingSubmit = (e: React.FormEvent) => {
+  const handleBookingSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    toast({
-      title: "Booking Request Submitted",
-      description: "Our team will verify availability and send you a payment link shortly.",
-    });
+    
+    if (cartItems.length === 0) {
+      toast({
+        title: "Cart is empty",
+        description: "Please add jewelry items to your cart before booking.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    // Store form reference before async operations
+    const form = e.currentTarget;
+
+    try {
+      const formData = new FormData(form);
+      const bookingData = {
+        fullName: formData.get("fullName") as string,
+        phoneNumber: formData.get("phoneNumber") as string,
+        email: formData.get("email") as string,
+        deliveryAddress: formData.get("deliveryAddress") as string,
+        eventDate: formData.get("eventDate") as string,
+        rentalDuration: formData.get("rentalDuration") as string,
+        message: formData.get("message") as string,
+        items: cartItems.map(item => ({
+          id: item.id,
+          name: item.name,
+          category: item.category,
+          price: item.price,
+        })),
+      };
+
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(bookingData),
+      });
+
+      // Check if response is JSON
+      const contentType = response.headers.get("content-type");
+      if (!contentType || !contentType.includes("application/json")) {
+        throw new Error("Server error. Please make sure the server is running.");
+      }
+
+      const result = await response.json();
+
+      if (result.success) {
+        toast({
+          title: "Booking Request Submitted",
+          description: "Our team will verify availability and send you a payment link shortly.",
+        });
+        
+        // Reset form and clear cart
+        form.reset();
+        clearCart();
+      } else {
+        throw new Error(result.message);
+      }
+    } catch (error: any) {
+      toast({
+        title: "Submission Failed",
+        description: error.message || "Please try again or contact us via WhatsApp.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
-  const handleBookNow = (productName: string) => {
-    setSelectedProduct(productName);
-    const bookingSection = document.getElementById("booking");
-    if (bookingSection) bookingSection.scrollIntoView({ behavior: "smooth" });
-    window.history.pushState({}, '', `?product=${encodeURIComponent(productName)}`);
+  const handleAddToCart = (product: typeof products[0]) => {
+    if (isInCart(product.id)) {
+      toast({
+        title: "Already in cart",
+        description: `${product.name} is already in your cart.`,
+      });
+      return;
+    }
+    addToCart({
+      id: product.id,
+      name: product.name,
+      category: product.category,
+      price: product.price,
+      image: product.image,
+    });
+    toast({
+      title: "Added to cart",
+      description: `${product.name} has been added to your cart.`,
+    });
   };
 
   return (
@@ -70,11 +140,15 @@ export default function Home() {
               <Button size="lg" className="rounded-none bg-primary text-primary-foreground hover:bg-primary/90 text-sm tracking-wider uppercase px-8" onClick={() => document.getElementById("booking")?.scrollIntoView({ behavior: "smooth" })} data-testid="button-book-website">
                 Book via Website
               </Button>
-              <Button size="lg" variant="outline" className="rounded-none border-primary/50 text-white hover:bg-primary hover:text-primary-foreground text-sm tracking-wider uppercase bg-black/20 backdrop-blur-sm" data-testid="button-book-whatsapp">
-                <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
+              <Button size="lg" variant="outline" className="rounded-none border-primary/50 text-white hover:bg-primary hover:text-primary-foreground text-sm tracking-wider uppercase bg-black/20 backdrop-blur-sm" asChild data-testid="button-book-whatsapp">
+                <a href="https://wa.me/919632598430" target="_blank" rel="noreferrer">
+                  <MessageCircle className="mr-2 h-4 w-4" /> WhatsApp
+                </a>
               </Button>
-              <Button size="lg" variant="outline" className="rounded-none border-primary/50 text-white hover:bg-primary hover:text-primary-foreground text-sm tracking-wider uppercase bg-black/20 backdrop-blur-sm" data-testid="button-book-instagram">
-                <Instagram className="mr-2 h-4 w-4" /> Instagram
+              <Button size="lg" variant="outline" className="rounded-none border-primary/50 text-white hover:bg-primary hover:text-primary-foreground text-sm tracking-wider uppercase bg-black/20 backdrop-blur-sm" asChild data-testid="button-book-instagram">
+                <a href="https://www.instagram.com/nammajewelleryrentals/" target="_blank" rel="noreferrer">
+                  <Instagram className="mr-2 h-4 w-4" /> Instagram
+                </a>
               </Button>
             </div>
             
@@ -135,11 +209,22 @@ export default function Home() {
                   <div className="text-primary font-medium tracking-wide mb-8 text-lg">{product.price}</div>
                   <Button 
                     className="w-full rounded-none tracking-widest uppercase text-xs h-12" 
-                    variant="outline"
-                    onClick={() => handleBookNow(product.id)}
+                    variant={isInCart(product.id) ? "secondary" : "outline"}
+                    onClick={() => handleAddToCart(product)}
+                    disabled={isInCart(product.id)}
                     data-testid={`button-book-${product.id}`}
                   >
-                    Book This Jewellery
+                    {isInCart(product.id) ? (
+                      <>
+                        <CheckCircle2 className="mr-2 h-4 w-4" />
+                        In Cart
+                      </>
+                    ) : (
+                      <>
+                        <ShoppingCart className="mr-2 h-4 w-4" />
+                        Add to Cart
+                      </>
+                    )}
                   </Button>
                 </div>
               </div>
@@ -212,47 +297,90 @@ export default function Home() {
               </p>
 
               <form onSubmit={handleBookingSubmit} className="space-y-8" data-testid="form-booking">
+                {/* Cart Items Summary */}
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Selected Items ({cartItems.length})</label>
+                  {cartItems.length > 0 ? (
+                    <div className="bg-muted/30 border border-border p-4 space-y-3 max-h-48 overflow-y-auto">
+                      {cartItems.map((item) => (
+                        <div key={item.id} className="flex items-center gap-3 text-sm">
+                          <div className="w-12 h-12 bg-muted flex-shrink-0">
+                            <img src={item.image} alt={item.name} className="w-full h-full object-cover" />
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium truncate">{item.name}</p>
+                            <p className="text-xs text-muted-foreground">{item.category} • {item.price}</p>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="bg-muted/30 border border-border p-6 text-center">
+                      <ShoppingCart className="w-8 h-8 text-muted-foreground/30 mx-auto mb-2" />
+                      <p className="text-sm text-muted-foreground">No items in cart. Add jewelry from the catalogue above.</p>
+                    </div>
+                  )}
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-3">
                     <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Full Name</label>
-                    <Input required placeholder="Bride's Name" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-name" />
+                    <Input required name="fullName" placeholder="Bride's Name" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-name" />
                   </div>
                   <div className="space-y-3">
                     <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Phone Number</label>
-                    <Input required type="tel" placeholder="+91" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-phone" />
+                    <Input required name="phoneNumber" type="tel" placeholder="+91" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-phone" />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                   <div className="space-y-3">
                     <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Event Date</label>
-                    <Input required type="date" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-date" />
+                    <Input required name="eventDate" type="date" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-date" />
                   </div>
                   <div className="space-y-3">
                     <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Rental Duration</label>
-                    <Input required placeholder="e.g., 2 days" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-duration" />
+                    <Input required name="rentalDuration" placeholder="e.g., 2 days" className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" data-testid="input-duration" />
                   </div>
                 </div>
 
                 <div className="space-y-3">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Jewellery Name</label>
+                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Email Address</label>
                   <Input 
                     required 
-                    value={selectedProduct}
-                    onChange={(e) => setSelectedProduct(e.target.value)}
-                    placeholder="Which item are you looking to rent?" 
+                    name="email"
+                    type="email"
+                    placeholder="your@email.com" 
                     className="rounded-none h-12 bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg" 
-                    data-testid="input-product"
+                    data-testid="input-email"
                   />
                 </div>
 
                 <div className="space-y-3">
-                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Additional Message</label>
-                  <Textarea placeholder="Any specific requirements?" className="rounded-none min-h-[100px] bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg resize-none" data-testid="input-message" />
+                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Delivery Address *</label>
+                  <Textarea 
+                    required 
+                    name="deliveryAddress"
+                    placeholder="Complete address for delivery (House/Flat No., Street, Area, City, Pincode)" 
+                    className="rounded-none min-h-[80px] bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg resize-none" 
+                    data-testid="input-address"
+                  />
+                  <p className="text-xs text-muted-foreground mt-1">Delivery charge: ₹50</p>
                 </div>
 
-                <Button type="submit" size="lg" className="w-full rounded-none bg-primary text-primary-foreground hover:bg-primary/90 h-14 tracking-widest uppercase font-medium" data-testid="button-submit-booking">
-                  Submit Request
+                <div className="space-y-3">
+                  <label className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Additional Message</label>
+                  <Textarea name="message" placeholder="Any specific requirements?" className="rounded-none min-h-[100px] bg-transparent border-t-0 border-x-0 border-b-border rounded-b-none focus-visible:ring-0 focus-visible:border-b-primary px-0 text-lg resize-none" data-testid="input-message" />
+                </div>
+
+                <Button 
+                  type="submit" 
+                  size="lg" 
+                  disabled={isSubmitting || cartItems.length === 0}
+                  className="w-full rounded-none bg-primary text-primary-foreground hover:bg-primary/90 h-14 tracking-widest uppercase font-medium disabled:opacity-50" 
+                  data-testid="button-submit-booking"
+                >
+                  {isSubmitting ? "Submitting..." : "Submit Request"}
                 </Button>
               </form>
             </div>
@@ -285,8 +413,10 @@ export default function Home() {
                 <p className="text-muted-foreground text-sm leading-relaxed mb-6">
                   Our bridal consultants are available on WhatsApp to help you choose the perfect set for your wedding functions.
                 </p>
-                <Button variant="outline" className="w-full rounded-none border-primary text-primary hover:bg-primary hover:text-primary-foreground tracking-widest uppercase text-xs h-12">
-                  <MessageCircle className="mr-2 w-4 h-4" /> Chat with Consultant
+                <Button variant="outline" className="w-full rounded-none border-primary text-primary hover:bg-primary hover:text-primary-foreground tracking-widest uppercase text-xs h-12" asChild>
+                  <a href="https://wa.me/919632598430" target="_blank" rel="noreferrer">
+                    <MessageCircle className="mr-2 w-4 h-4" /> Chat with Consultant
+                  </a>
                 </Button>
               </div>
             </div>

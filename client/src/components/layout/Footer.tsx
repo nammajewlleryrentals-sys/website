@@ -21,8 +21,9 @@ export default function Footer() {
           <h4 className="font-serif text-xl mb-4 text-primary">Contact</h4>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li>Bangalore, India</li>
-            <li><a href="https://wa.me/1234567890" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">WhatsApp</a></li>
-            <li><a href="https://instagram.com" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">Instagram</a></li>
+            <li><a href="mailto:nammajewlleryrentals@gmail.com" className="hover:text-white transition-colors">Email Us</a></li>
+            <li><a href="https://wa.me/919632598430" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">WhatsApp: +91 96325 98430</a></li>
+            <li><a href="https://www.instagram.com/nammajewelleryrentals/" target="_blank" rel="noreferrer" className="hover:text-white transition-colors">Instagram</a></li>
           </ul>
         </div>
       </div>

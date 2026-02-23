@@ -1,7 +1,16 @@
+import "dotenv/config";
 import express, { type Request, Response, NextFunction } from "express";
+import session from "express-session";
 import { registerRoutes } from "./routes";
 import { serveStatic } from "./static";
 import { createServer } from "http";
+
+// Debug: Check environment variables on startup
+console.log("🔍 Environment Variables on Startup:");
+console.log("RAZORPAY_KEY_ID:", process.env.RAZORPAY_KEY_ID || "(empty)");
+console.log("RAZORPAY_KEY_SECRET:", process.env.RAZORPAY_KEY_SECRET ? "(set)" : "(empty)");
+console.log("EMAIL_USER:", process.env.EMAIL_USER || "(empty)");
+console.log("EMAIL_PASSWORD:", process.env.EMAIL_PASSWORD ? "(set)" : "(empty)");
 
 const app = express();
 const httpServer = createServer(app);
@@ -11,6 +20,20 @@ declare module "http" {
     rawBody: unknown;
   }
 }
+
+// Session configuration
+app.use(
+  session({
+    secret: process.env.SESSION_SECRET || "namma-jewellery-secret-key-change-this",
+    resave: false,
+    saveUninitialized: false,
+    cookie: {
+      maxAge: 7 * 24 * 60 * 60 * 1000, // 7 days
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+    },
+  })
+);
 
 app.use(
   express.json({
@@ -90,12 +113,18 @@ app.use((req, res, next) => {
   // this serves both the API and the client.
   // It is the only port that is not firewalled.
   const port = parseInt(process.env.PORT || "5000", 10);
+  const listenOptions: any = {
+    port,
+    host: "0.0.0.0",
+  };
+  
+  // reusePort is only supported on Linux/Unix
+  if (process.platform !== "win32") {
+    listenOptions.reusePort = true;
+  }
+  
   httpServer.listen(
-    {
-      port,
-      host: "0.0.0.0",
-      reusePort: true,
-    },
+    listenOptions,
     () => {
       log(`serving on port ${port}`);
     },
